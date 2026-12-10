@@ -1,160 +1,390 @@
 # Lab 01 — Installation and Configuration
 
-Install IBM Fusion, Fusion Data Foundation (Ceph), and an IBM Storage Scale client connected to the lab's existing external Scale server. The automation also tests persistent storage on both backends.
+**Current validated automation version: v2.4**
 
-**Before you begin:** Complete the [Ansible server prerequisites](../prerequisites/). Use a disposable IBM TechZone reservation, not a production cluster. Obtain the [official IBM Lab 01 workbook](https://ibm.seismic.com/Link/Content/DCCQJXbBM6f698WB3hmQ8mGmcp78) (IBM or partner access may be required).
+This lab installs IBM Fusion, Fusion Data Foundation (Ceph), and an IBM Storage Scale client connected to the existing external Scale server. It also tests persistent storage on both backends.
 
-**Version:** v2.4 (validated). This is the current working Lab 01 automation, confirmed by the project maintainer.
+## Before you begin
 
-## Step 1 — Reserve the TechZone environment
+1. Complete the [Ansible server prerequisites](../prerequisites/) if you have not already set up your Ubuntu Ansible server.
+2. Obtain the [official IBM Lab 01 workbook](https://ibm.seismic.com/Link/Content/DCCQJXbBM6f698WB3hmQ8mGmcp78). IBM or partner access may be required.
+3. Have your Windows computer, SecureCRT, Ubuntu server IP address, and Ubuntu login credentials available.
 
-In IBM Technology Zone, select **IBM Fusion on OpenShift Virtualization**. At **Step 5 — Configuration**, use the following settings:
+This guide uses three different working locations. Each section identifies where to perform its steps:
 
-| Setting | Selection |
+| Working location | What you use it for |
 | --- | --- |
-| OpenShift Cluster Version | 4.21 |
-| Worker Node Count | 3 |
-| Worker Node Flavor | 16 vCPU / 64 GB RAM / 300 GB ephemeral storage |
-| VM Network CIDR | `10.10.10.0/24` (default) |
-| OCP/Kubernetes Cluster Network | `10.128.0.0/14` (default) |
-| OCP/Kubernetes Service Network | `172.30.0.0/16` (default) |
+| Windows web browser | TechZone reservations and file downloads |
+| SecureCRT SSH tab | Running Linux commands on the Ubuntu Ansible server |
+| SecureCRT SFTP tab | Transferring files from Windows to Ubuntu |
 
-The template supplies three control-plane and three infrastructure nodes, for nine nodes total. Smaller 8-vCPU/32-GB workers left insufficient headroom in earlier trials. The 300-GB ephemeral disk is separate from the disposable Ceph disk required on each infrastructure node (minimum 400 GB, nonrotational).
+> **Disposable lab only:** Never run this installer against a production cluster. Deployment can erase the selected Ceph disks and reboot worker nodes.
 
-## Step 2 — Download and extract the automation
+## Section 1 — Reserve the TechZone environment
 
-Visit the **[GitHub Releases page](https://github.com/ryanbeaty-ibm/ibm-fusion-techzone-automation/releases)** to find the current and previous versions of the Lab 01 automation.
+**Location: Windows web browser**
 
-**Current validated version: v2.4.** Under the Lab 01 v2.4 release, expand **Assets** and download **`IBM-Fusion-Lab01-OneCommand-v2.4.zip`** to your Windows Downloads folder.
+1. Sign in to IBM Technology Zone.
+2. Find the **IBM Fusion on OpenShift Virtualization** environment.
+3. Start a new reservation.
+4. In the reservation wizard, open **Step 5 — Configuration**.
+5. Select the following values:
 
-Do not download GitHub's automatically generated **Source code (zip)** or **Source code (tar.gz)** files; these are not the packaged installer.
+   | Setting | Selection |
+   | --- | --- |
+   | OpenShift Cluster Version | 4.21 |
+   | Worker Node Count | 3 |
+   | Worker Node Flavor | 16 vCPU / 64 GB RAM / 300 GB ephemeral storage |
+   | VM Network CIDR | `10.10.10.0/24` (default) |
+   | OCP/Kubernetes Cluster Network | `10.128.0.0/14` (default) |
+   | OCP/Kubernetes Service Network | `172.30.0.0/16` (default) |
 
-In your SecureCRT **SFTP** session to Ubuntu:
+6. Complete and submit the reservation.
+7. Wait until TechZone reports that the environment is ready. Keep the reservation page available; you will return to it later.
 
-```text
-lcd C:\Users\YOUR_USERNAME\Downloads
-cd /home/automation
-put IBM-Fusion-Lab01-OneCommand-v2.4.zip
-```
+The reservation provides three control-plane nodes, three infrastructure nodes, and three worker nodes. Use the specified worker flavor; smaller workers left insufficient resources in earlier trials. The 300 GB ephemeral disk is not the separate disposable Ceph disk (minimum 400 GB, nonrotational) required on each infrastructure node.
 
-Replace `YOUR_USERNAME` and `/home/automation` with your actual Windows and Ubuntu account paths.
+**Checkpoint:** Your TechZone environment is ready and you can open its reservation details.
 
-In your **Ubuntu SSH** session, extract into a new directory (choose a different directory if it already exists):
+## Section 2 — Download the automation ZIP
 
-```bash
-mkdir -p "$HOME/fusion-lab01-v2.4"
-unzip "$HOME/IBM-Fusion-Lab01-OneCommand-v2.4.zip" -d "$HOME/fusion-lab01-v2.4"
-cd "$HOME/fusion-lab01-v2.4"
-ls -l install-lab01.sh
-```
+**Location: Windows web browser**
 
-## Step 3 — Configure OpenShift access
+1. Open the [GitHub Releases page](https://github.com/ryanbeaty-ibm/ibm-fusion-techzone-automation/releases).
+2. Locate the Lab 01 **v2.4** release.
+3. Expand **Assets** if the files are not already visible.
+4. Click the following file to download it:
 
-From your TechZone reservation, select **Download kubeconfig**. Save it as `lab01.conf` in your Windows Downloads folder. In Ubuntu, ensure the destination directory exists:
+   `IBM-Fusion-Lab01-OneCommand-v2.4.zip`
 
-```bash
-mkdir -p "$HOME/.kube" && chmod 700 "$HOME/.kube"
-```
+5. Open Windows File Explorer and select **Downloads**.
+6. Confirm that the ZIP file is present and note the folder path shown in the File Explorer address bar.
 
-In SecureCRT SFTP:
+Do not extract the ZIP on Windows. Do not download the automatically generated **Source code (zip)** or **Source code (tar.gz)** files. Previous automation versions are also available on the Releases page, but the commands below use v2.4.
 
-```text
-lcd C:\Users\YOUR_USERNAME\Downloads
-cd /home/automation/.kube
-put lab01.conf
-```
+**Checkpoint:** The v2.4 installer ZIP is in your Windows Downloads folder.
 
-In Ubuntu SSH:
+## Section 3 — Connect to your Ansible server
 
-```bash
-chmod 600 "$HOME/.kube/lab01.conf"
-oc --kubeconfig="$HOME/.kube/lab01.conf" whoami
-oc --kubeconfig="$HOME/.kube/lab01.conf" whoami --show-server
-oc --kubeconfig="$HOME/.kube/lab01.conf" get nodes
-```
+**Location: SecureCRT on Windows**
 
-Expect `system:admin`, the API endpoint of your current reservation and nine Ready nodes. Do not continue if the cluster is wrong.
+1. Open SecureCRT.
+2. Open your saved SSH session for the Ubuntu Ansible server. If you have not created a session, open **Quick Connect**, choose SSH2, enter your Ubuntu server IP address, port `22`, and Ubuntu username, then connect.
+3. Sign in using your Ubuntu account credentials if prompted.
+4. In the connected SSH tab, run:
 
-## Step 4 — Collect the lab values
+   ```bash
+   whoami
+   echo "$HOME"
+   ```
 
-Open the TechZone reservation, scroll to **Environments**, expand **IBM Fusion on OpenShift Virtualization**, and find **OUTPUTS**.
+5. Record the home directory displayed. For the example account `automation`, it is `/home/automation`. If your account is different, use the actual path in later SFTP commands.
+6. Right-click the connected SSH tab and select **Connect SFTP Tab** (called **Connect SFTP Session** in some versions). See [SecureCRT file transfer help](https://www.vandyke.com/support/tips/dragdropft.html) if needed.
+7. Confirm a new tab opens with an `sftp>` prompt. Leave the original SSH tab open.
 
-| Value | Where to find it |
-| --- | --- |
-| Cluster ID | **Environment ID**, e.g. `itz-REPLACE_ME` |
-| Kubeconfig | `$HOME/.kube/lab01.conf` from Step 3 |
-| Scale host | **VM Remote Console** > existing `xxx-scale-2` / `xxx-scale-02` > **IP Address** (often `10.10.10.202`) |
-| Ceph disk | Confirm the intentionally disposable, blank nonrotational disk on all three infrastructure nodes (often `/dev/vde`, at least 400 GB) |
-| Scale GUI credentials | Official Lab 01 workbook, labeled pages 30 and 76; normally `csi-storage-gui-user` |
+**Checkpoint:** You have two tabs connected to the same Ubuntu server: an SSH terminal and an SFTP terminal. The SFTP tab transfers files; the SSH tab runs Linux commands.
 
-The existing Scale VM and filesystem `fs1` must already be deployed. Its REST GUI password is different from the TechZone Bastion Password or OpenShift admin password. Do not enter a password in a command line or Git file.
+## Section 4 — Transfer the installer to Ubuntu
 
-## Step 5 — Run the preflight check
+**Location: SecureCRT SFTP tab (`sftp>` prompt)**
 
-In the extracted Ubuntu installer directory, substitute your actual cluster ID, Scale IP and confirmed Ceph disk. Use your own kubeconfig filename if different.
+Run each command separately, pressing Enter after each one. The commands do not include the `sftp>` prompt.
 
-```bash
-bash install-lab01.sh plan \
-  --cluster itz-REPLACE_ME \
-  --kubeconfig "$HOME/.kube/lab01.conf" \
-  --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
-  --ceph-disk /dev/vde
-```
+1. Set the local directory to your Windows Downloads folder. Replace `YOUR_USERNAME` with your Windows username, or use the actual folder path recorded in Section 2.
 
-This checks the selected cluster, OpenShift version, nodes, ClusterOperators and MachineConfigPools, and creates a local pinned workspace. It does not modify cluster resources or verify that the Ceph disk is blank. Disk qualification occurs before disk claims in deployment. Review the target before continuing.
+   ```text
+   lcd "C:\Users\YOUR_USERNAME\Downloads"
+   ```
 
-## Step 6 — Run the installation
+2. Confirm the ZIP is in that local folder:
 
-> **Warning:** Deployment can erase the selected Ceph disks on all three infrastructure nodes and reboot worker nodes. Use only an authorized, disposable lab and confirm the disk path and target cluster before running.
+   ```text
+   lls
+   ```
 
-```bash
-bash install-lab01.sh deploy \
-  --cluster itz-REPLACE_ME \
-  --kubeconfig "$HOME/.kube/lab01.conf" \
-  --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
-  --ceph-disk /dev/vde \
-  --claim-disks \
-  --allow-worker-reboots
-```
+3. Set the remote directory to your Ubuntu home directory. Replace `/home/automation` if Section 3 showed a different path.
 
-When prompted, accept or enter the Scale GUI username and enter the GUI password twice (hidden). v2.4 checks that the entries match and uses a temporary worker debug pod to authenticate against the read-only `/scalemgmt/v2/info` endpoint. A new credential must return HTTP 200 before being saved in local Ansible Vault material. The GET check does not establish all remote-registration permissions. Existing saved credentials are reused unless `--update-scale-credentials` is supplied.
+   ```text
+   cd /home/automation
+   ```
 
-Allow roughly 40 minutes in a healthy environment; duration varies. Keep the SSH session connected. The seven stages run automatically:
+4. Upload the ZIP:
+
+   ```text
+   put IBM-Fusion-Lab01-OneCommand-v2.4.zip
+   ```
+
+5. Confirm the file appears on the Ubuntu server:
+
+   ```text
+   ls
+   ```
+
+**Checkpoint:** The file `IBM-Fusion-Lab01-OneCommand-v2.4.zip` appears in the remote directory listing, and the transfer completed without errors.
+
+## Section 5 — Extract the installer on Ubuntu
+
+**Location: SecureCRT SSH tab (Ubuntu terminal)**
+
+1. Click the original SSH tab. Do not run these commands in the SFTP tab or Windows PowerShell.
+2. Go to your Ubuntu home directory:
+
+   ```bash
+   cd "$HOME"
+   ```
+
+3. Create a new installer directory:
+
+   ```bash
+   mkdir "$HOME/fusion-lab01-v2.4"
+   ```
+
+   If the directory already exists, stop and preserve it. Use a fresh directory name for a new installation, or follow the troubleshooting instructions for an existing workspace. If you change the directory name, use that name in all later commands.
+
+4. Extract the ZIP into the new directory:
+
+   ```bash
+   unzip "$HOME/IBM-Fusion-Lab01-OneCommand-v2.4.zip" -d "$HOME/fusion-lab01-v2.4"
+   ```
+
+5. Enter the extracted installer directory:
+
+   ```bash
+   cd "$HOME/fusion-lab01-v2.4"
+   ```
+
+6. Verify the installer script is present:
+
+   ```bash
+   ls -l install-lab01.sh
+   ```
+
+**Checkpoint:** The `install-lab01.sh` file is listed. If it is missing, stop and check that you downloaded the correct release asset.
+
+## Section 6 — Download the OpenShift kubeconfig
+
+**Location: Windows web browser and File Explorer**
+
+A kubeconfig is a file that allows the Ubuntu server to authenticate to and manage your OpenShift cluster. Treat it like a password.
+
+1. Return to your TechZone reservation.
+2. Find **Download kubeconfig** and click **Download**.
+3. Save the file in your Windows Downloads folder with the exact name `lab01.conf`.
+4. In File Explorer, open Downloads and confirm that the file is present. Enable **View > Show > File name extensions** if needed to verify that the filename is not `lab01.conf.txt`.
+
+**Checkpoint:** The kubeconfig for the current reservation is saved as `lab01.conf` outside any Git repository.
+
+## Section 7 — Transfer the kubeconfig to Ubuntu
+
+1. **SecureCRT SSH tab:** Create a private directory to hold the kubeconfig:
+
+   ```bash
+   mkdir -p "$HOME/.kube" && chmod 700 "$HOME/.kube"
+   ```
+
+2. Click the SecureCRT **SFTP tab**.
+3. Select the Windows Downloads folder (replace `YOUR_USERNAME` or use your actual folder path):
+
+   ```text
+   lcd "C:\Users\YOUR_USERNAME\Downloads"
+   ```
+
+4. Select the remote `.kube` directory (replace `/home/automation` with your Ubuntu home directory if different):
+
+   ```text
+   cd /home/automation/.kube
+   ```
+
+5. Upload the kubeconfig:
+
+   ```text
+   put lab01.conf
+   ```
+
+6. Click the original **SSH tab**.
+7. Restrict access to the uploaded file:
+
+   ```bash
+   chmod 600 "$HOME/.kube/lab01.conf"
+   ```
+
+**Checkpoint:** The transfer completed without errors and the kubeconfig is stored at `$HOME/.kube/lab01.conf`. Never upload this file to GitHub or share it in a support message.
+
+## Section 8 — Verify OpenShift connectivity
+
+**Location: SecureCRT SSH tab**
+
+1. Verify your OpenShift identity:
+
+   ```bash
+   oc --kubeconfig="$HOME/.kube/lab01.conf" whoami
+   ```
+
+   The lab normally returns `system:admin`.
+
+2. Verify the API server:
+
+   ```bash
+   oc --kubeconfig="$HOME/.kube/lab01.conf" whoami --show-server
+   ```
+
+   Confirm that this is the API endpoint for your current TechZone reservation.
+
+3. List the OpenShift nodes:
+
+   ```bash
+   oc --kubeconfig="$HOME/.kube/lab01.conf" get nodes
+   ```
+
+**Checkpoint:** The commands succeed, the API endpoint matches the intended reservation, and all nine nodes are Ready. Do not continue if the target cluster is wrong or a node is unhealthy.
+
+## Section 9 — Collect the installation values
+
+**Location: Windows web browser, official lab workbook, and Ubuntu as needed**
+
+1. Open your TechZone reservation.
+2. Scroll down to **Environments**.
+3. Expand **IBM Fusion on OpenShift Virtualization**.
+4. Under **OUTPUTS**, locate **Environment ID**. Record this value, such as `itz-REPLACE_ME`. It is the value for `--cluster`.
+5. Under **OUTPUTS**, click **VM Remote Console**.
+6. Locate the existing Scale virtual machine whose name ends in `-scale-2` or `-scale-02`.
+7. Record that VM's **IP Address**. This is the value for `--scale-host` (often `10.10.10.202`). The Scale VM and external filesystem `fs1` must already exist; the installer does not create them.
+8. Open the official IBM Lab 01 workbook. Locate the IBM Storage Scale GUI / REST API credentials on labeled pages 30 and 76. The username is normally `csi-storage-gui-user`. Have the matching password ready for Section 11.
+9. Confirm the intentionally disposable, blank, nonrotational Ceph disk on **each of the three infrastructure nodes**. It is often `/dev/vde` and must be at least 400 GB. Use the lab's assigned disk; do not assume the example is correct. If you cannot positively identify the disk or the same correct device path on all three infrastructure nodes, stop and ask the lab administrator before deploying.
+
+Record your values for the next sections:
+
+| Installer argument | Your value | Example only |
+| --- | --- | --- |
+| `--cluster` | Your Environment ID | `itz-REPLACE_ME` |
+| `--kubeconfig` | Your kubeconfig path | `$HOME/.kube/lab01.conf` |
+| `--scale-host` | Existing Scale VM IP | `10.10.10.202` |
+| `--ceph-disk` | Confirmed disposable disk | `/dev/vde` |
+
+The Scale GUI password is not the TechZone Bastion Password or OpenShift admin password. Do not record passwords in Git, command lines, or shared notes.
+
+**Checkpoint:** You have all four installer arguments and the Scale GUI credentials, and you have confirmed the intended disposable disks.
+
+## Section 10 — Run the preflight check
+
+**Location: SecureCRT SSH tab**
+
+1. Return to the Ubuntu installer directory:
+
+   ```bash
+   cd "$HOME/fusion-lab01-v2.4"
+   ```
+
+2. Copy the command below into a text editor on Windows before running it. Replace `itz-REPLACE_ME` and `REPLACE_WITH_EXISTING_SCALE_IP` with your actual Section 9 values. Replace `/dev/vde` if your confirmed disk differs. Do not enter a password in this command.
+3. Paste the edited command into the Ubuntu SSH terminal and press Enter:
+
+   ```bash
+   bash install-lab01.sh plan \
+     --cluster itz-REPLACE_ME \
+     --kubeconfig "$HOME/.kube/lab01.conf" \
+     --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
+     --ceph-disk /dev/vde
+   ```
+
+4. Review the output. Confirm the cluster ID, kubeconfig, Scale host, and disk match the intended lab. Resolve any preflight failure before continuing.
+
+The plan checks the target cluster, OpenShift version, nodes, ClusterOperators and MachineConfigPools, and creates a local pinned workspace. It does not modify cluster resources or confirm that the selected disks are blank. Disk eligibility is checked before disk claims during deployment.
+
+**Checkpoint:** The plan finishes successfully and displays the correct target and parameters.
+
+## Section 11 — Run the installation
+
+**Location: SecureCRT SSH tab**
+
+> **Warning:** The following command can erase the selected disks on all three Ceph infrastructure nodes and reboot worker nodes. Run it only against your authorized, disposable TechZone lab after confirming the target cluster and disks.
+
+1. Stay in the same Ubuntu installer directory used for Section 10.
+2. Copy the following command into a text editor. Enter the same cluster ID, kubeconfig, Scale host and confirmed disk used in the successful preflight. Leave both authorization flags in place only if you are authorized to erase the selected disks and allow worker reboots.
+3. Paste the edited command into Ubuntu SSH and press Enter:
+
+   ```bash
+   bash install-lab01.sh deploy \
+     --cluster itz-REPLACE_ME \
+     --kubeconfig "$HOME/.kube/lab01.conf" \
+     --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
+     --ceph-disk /dev/vde \
+     --claim-disks \
+     --allow-worker-reboots
+   ```
+
+4. At `Scale GUI username [csi-storage-gui-user]:`, press Enter to accept the default, or type the GUI username assigned to your lab and press Enter.
+5. At `Scale GUI password (hidden):`, type the GUI password from the official lab workbook and press Enter. Characters will not appear on screen.
+6. At `Confirm Scale GUI password (hidden):`, type the same password again and press Enter. The installer allows three attempts to match the entries.
+7. The installer checks new or updated credentials using a temporary OpenShift worker debug pod. HTTP 200 from the read-only `/scalemgmt/v2/info` endpoint is required before the new credentials are saved. If authentication fails, stop and review the troubleshooting section. The check does not establish all remote-registration permissions.
+
+   If you are reusing previously saved encrypted credentials, the prompts and early test are skipped unless `--update-scale-credentials` is supplied.
+
+8. Keep the SSH connection open while the installation runs. Allow roughly 40 minutes in a healthy lab; actual duration varies. Do not interrupt an active installation just because the output pauses.
+
+The automation runs these seven stages:
 
 ```mermaid
 flowchart TD
     A[Install Fusion and Ceph] --> B[Test Ceph persistent storage]
     B --> C[Prepare Scale workers]
-    C --> D[Install Scale operator and client]
-    D --> E[Connect external Scale and test storage]
-    E --> F[Final verification]
+    C --> D[Install Scale operator]
+    D --> E[Install Scale client]
+    E --> F[Connect external Scale and test storage]
+    F --> G[Final verification]
 ```
 
-## Step 7 — Verify the installation
+**Checkpoint:** All installation and storage test stages finish successfully. If a stage fails, do not blindly rerun the installation; use the troubleshooting section.
 
-The expected final message is:
+## Section 12 — Verify the installation
 
-```text
-PASS: ALL LAB 01 INSTALLATION AND STORAGE TEST STAGES.
-```
+**Location: SecureCRT SSH tab**
 
-The installer verifies Fusion, Ceph, three Scale client pods, external `fs1`, the `fusionfs1` StorageClass, and persistent-volume write/remount/SHA-256 checks on both backends. Optional read-only checks in Ubuntu:
+1. At the end of the automation output, locate this success message:
 
-```bash
-export KUBECONFIG="$HOME/.kube/lab01.conf"
-oc get nodes
-oc get csv -n ibm-spectrum-fusion-ns
-oc get pods -n ibm-spectrum-fusion-ns
-oc get storageclusters.ocs.openshift.io -n openshift-storage
-oc get pods -n openshift-storage | grep -E 'rook-ceph-osd|rook-ceph-operator'
-oc get mcp scale
-oc get pods -n ibm-spectrum-scale -l app.kubernetes.io/name=core -o wide
-oc get remoteclusters.scale.spectrum.ibm.com -n ibm-spectrum-scale
-oc get filesystems.scale.spectrum.ibm.com -n ibm-spectrum-scale
-oc get storageclass fusionfs1 -o yaml
-```
+   ```text
+   PASS: ALL LAB 01 INSTALLATION AND STORAGE TEST STAGES.
+   ```
 
-Expect healthy Fusion and Ceph, three ready Scale core pods, a registered external Scale cluster and mounted filesystem, and a `fusionfs1` StorageClass referencing that mounted filesystem. A persistent `Available=False` condition should be investigated even if I/O passes. This covers the installation/storage portion of Lab 01, not the entire workbook.
+2. If the message is missing or a stage reports a failure, review the error before continuing.
+3. To perform additional read-only checks, select the Lab 01 kubeconfig in your Ubuntu terminal:
+
+   ```bash
+   export KUBECONFIG="$HOME/.kube/lab01.conf"
+   ```
+
+4. Check node health and Fusion:
+
+   ```bash
+   oc get nodes
+   oc get csv -n ibm-spectrum-fusion-ns
+   oc get pods -n ibm-spectrum-fusion-ns
+   ```
+
+5. Check Ceph storage:
+
+   ```bash
+   oc get storageclusters.ocs.openshift.io -n openshift-storage
+   oc get pods -n openshift-storage | grep -E 'rook-ceph-osd|rook-ceph-operator'
+   ```
+
+6. Check the Scale clients, external cluster and mounted filesystem:
+
+   ```bash
+   oc get mcp scale
+   oc get pods -n ibm-spectrum-scale -l app.kubernetes.io/name=core -o wide
+   oc get remoteclusters.scale.spectrum.ibm.com -n ibm-spectrum-scale
+   oc get filesystems.scale.spectrum.ibm.com -n ibm-spectrum-scale
+   ```
+
+7. Verify the Scale StorageClass:
+
+   ```bash
+   oc get storageclass fusionfs1 -o yaml
+   ```
+
+**Expected result:** Healthy Fusion and Ceph, three ready Scale core pods, a registered external Scale cluster, mounted external `fs1`, and a `fusionfs1` StorageClass referencing that mounted filesystem. The installer tests persistent-volume provisioning, write, remount, SHA-256 verification and cleanup on both storage backends. Investigate a persistent `Available=False` condition even if I/O passes.
+
+**Lab 01 automation complete.** This covers the installation and persistent-storage portion of Lab 01, not every exercise in the official workbook. Continue with the workbook for any remaining exercises.
 
 ## Troubleshooting
 
@@ -163,37 +393,49 @@ Expect healthy Fusion and Ceph, three ready Scale core pods, a registered extern
 
 Do not confuse the OpenShift `kubeadmin` password, Scale VM `itzuser` login (TechZone Bastion Password), and Scale GUI `csi-storage-gui-user` password (official workbook pages 30 and 76). Ubuntu may not reach the private Scale address even when OpenShift workers can.
 
-In TechZone **VM Remote Console**, select the existing Scale VM, click **Console**, and use RDP (or VNC if offered) with `itzuser` and the Bastion Password. On the Scale Linux VM, use this read-only REST check with the correct host; curl prompts privately for the GUI password:
+1. In TechZone **VM Remote Console**, select the existing Scale VM.
+2. Click **Console** and use RDP (or VNC if offered) with `itzuser` and the Bastion Password.
+3. Open a terminal on the Scale Linux VM. Run the following read-only REST check, replacing `10.10.10.202` with the correct host and the username if different. Curl prompts privately for the GUI password:
 
-```bash
-curl -ksS --connect-timeout 5 --max-time 15 -o /dev/null -w "HTTP %{http_code}\n" -u csi-storage-gui-user https://10.10.10.202/scalemgmt/v2/info
-```
+   ```bash
+   curl -ksS --connect-timeout 5 --max-time 15 -o /dev/null -w "HTTP %{http_code}\n" -u csi-storage-gui-user https://10.10.10.202/scalemgmt/v2/info
+   ```
 
-HTTP 200 confirms authentication to this endpoint; 401/403 means review the GUI credentials or permissions. HTTP 000/timeout means investigate connectivity. `-k` bypasses TLS verification for this controlled lab only. Avoid entering passwords into an interactive `oc debug` session, where input may be logged. Do not repeatedly guess passwords or reset a working account.
+4. Interpret the result: HTTP 200 confirms authentication to this endpoint; 401/403 means review the GUI credentials or permissions; HTTP 000/timeout means investigate connectivity. `-k` bypasses TLS verification for this controlled lab only. Avoid entering passwords into an interactive `oc debug` session, where input may be logged. Do not repeatedly guess passwords or reset a working account.
+5. If v2.4 failed its early authentication check before any installation stages ran, correct the credentials and rerun the normal deploy command in Section 11. If previously saved credentials need replacement, add `--update-scale-credentials`.
+6. If **only** `scale-external` failed and every preceding stage passed, return to your original installer directory in Ubuntu SSH. Substitute the same original lab values and resume the pinned workspace using:
 
-If only `scale-external` failed and all earlier stages passed, resume the existing pinned workspace from the same installer directory with the same original parameters:
+   ```bash
+   bash install-lab01.sh deploy \
+     --cluster itz-REPLACE_ME \
+     --kubeconfig "$HOME/.kube/lab01.conf" \
+     --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
+     --ceph-disk /dev/vde \
+     --claim-disks \
+     --allow-worker-reboots \
+     --update-scale-credentials \
+     --from scale-external
+   ```
 
-```bash
-bash install-lab01.sh deploy \
-  --cluster itz-REPLACE_ME \
-  --kubeconfig "$HOME/.kube/lab01.conf" \
-  --scale-host REPLACE_WITH_EXISTING_SCALE_IP \
-  --ceph-disk /dev/vde \
-  --claim-disks \
-  --allow-worker-reboots \
-  --update-scale-credentials \
-  --from scale-external
-```
-
-Both authorization flags are still required. Stop immediately if the output unexpectedly begins an earlier stage. If the v2.4 early authentication check failed before any stages ran, correct the credentials and rerun the normal deploy instead.
+   Both authorization flags are still required. Stop immediately if the output unexpectedly begins an earlier stage. Do not use this recovery command for a failure in an earlier stage.
 
 </details>
 
 <details>
 <summary>Preflight failure, workspace mismatch or unexpected cluster status</summary>
 
-Check `oc whoami --show-server`, `oc get nodes`, `oc get clusterversion`, `oc get co` and `oc get mcp` using the explicit Lab 01 kubeconfig. All nodes and OpenShift operators must be healthy before proceeding. Do not bypass the health gate. A pinned workspace must match the original reservation and source; preserve old workspaces and use a fresh directory for a new source or reservation if needed. Never share raw logs, kubeconfig, Vault keys or Secrets. If an earlier deployment stage failed, inspect its error and reconcile the cluster before retrying; the external-Scale resume command is not a general rollback.
+In Ubuntu SSH, use the explicit Lab 01 kubeconfig to check the cluster:
+
+```bash
+oc --kubeconfig="$HOME/.kube/lab01.conf" whoami --show-server
+oc --kubeconfig="$HOME/.kube/lab01.conf" get nodes
+oc --kubeconfig="$HOME/.kube/lab01.conf" get clusterversion
+oc --kubeconfig="$HOME/.kube/lab01.conf" get co
+oc --kubeconfig="$HOME/.kube/lab01.conf" get mcp
+```
+
+All nodes and OpenShift operators must be healthy before proceeding. Do not bypass the health gate. A pinned workspace must match the original reservation and source; preserve old workspaces and use a fresh directory for a new source or reservation if needed. Never share raw logs, kubeconfig, Vault keys or Secrets. If an earlier deployment stage failed, inspect its error and reconcile the cluster before retrying; the external-Scale resume command is not a general rollback.
 
 </details>
 
-[Source code](source/) is provided for inspection. The versioned release package contains the installer and required reference files; you do not need to run individual playbooks.
+[Source code](source/) is available for inspection. The versioned release package contains the installer and required reference files; you do not need to run individual playbooks.
