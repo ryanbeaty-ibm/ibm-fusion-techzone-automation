@@ -42,7 +42,7 @@ This guide uses three different working locations. Each section identifies where
 6. Complete and submit the reservation.
 7. Wait until TechZone reports that the environment is ready. Keep the reservation page available; you will return to it later.
 
-The reservation provides three control-plane nodes, three infrastructure nodes, and three worker nodes. Use the specified worker flavor; smaller workers left insufficient resources in earlier trials. The 300 GB ephemeral disk is not the separate disposable Ceph disk (minimum 400 GB, nonrotational) required on each infrastructure node.
+The reservation provides three control-plane nodes, three infrastructure nodes, and three worker nodes. Use the specified worker flavor; smaller workers left insufficient resources in earlier trials. The 300 GB ephemeral disk is separate from the disposable Ceph disk (`/dev/vde`, minimum 400 GB, nonrotational) on each infrastructure node.
 
 ## Section 2 — Download the automation ZIP
 
@@ -215,7 +215,6 @@ Never upload the kubeconfig to GitHub or share it in a support message.
 6. Locate the existing Scale virtual machine whose name ends in `-scale-2` or `-scale-02`.
 7. Record that VM's **IP Address**. This is the value for `--scale-host` (often `10.10.10.202`). The Scale VM and external filesystem `fs1` must already exist; the installer does not create them.
 8. Open the official IBM Lab 01 workbook. Locate the IBM Storage Scale GUI / REST API credentials on labeled pages 30 and 76. The username is normally `csi-storage-gui-user`. Have the matching password ready for Section 11.
-9. Confirm the intentionally disposable, blank, nonrotational Ceph disk on **each of the three infrastructure nodes**. It is often `/dev/vde` and must be at least 400 GB. Use the lab's assigned disk; do not assume the example is correct. If you cannot positively identify the disk or the same correct device path on all three infrastructure nodes, stop and ask the lab administrator before deploying.
 
 Record your values for the next sections:
 
@@ -224,11 +223,12 @@ Record your values for the next sections:
 | `--cluster` | Your Environment ID | `itz-REPLACE_ME` |
 | `--kubeconfig` | Your kubeconfig path | `$HOME/.kube/lab01.conf` |
 | `--scale-host` | Existing Scale VM IP | `10.10.10.202` |
-| `--ceph-disk` | Confirmed disposable disk | `/dev/vde` |
+
+The Ceph disk is `/dev/vde` for this TechZone lab. Leave `--ceph-disk /dev/vde` unchanged in all commands. The installer checks disk eligibility before claiming the disks; stop if it reports a mismatch.
 
 The Scale GUI password is not the TechZone Bastion Password or OpenShift admin password. Do not record passwords in Git, command lines, or shared notes.
 
-**Checkpoint:** You have all four installer arguments and the Scale GUI credentials, and you have confirmed the intended disposable disks.
+**Checkpoint:** You have the environment ID, kubeconfig path, Scale VM IP address and Scale GUI credentials.
 
 ## Section 10 — Run the preflight check
 
@@ -240,7 +240,7 @@ The Scale GUI password is not the TechZone Bastion Password or OpenShift admin p
    cd "$HOME/fusion-lab01-v2.4"
    ```
 
-2. Copy the command below into a text editor on Windows before running it. Replace `itz-REPLACE_ME` and `REPLACE_WITH_EXISTING_SCALE_IP` with your actual Section 9 values. Replace `/dev/vde` if your confirmed disk differs. Do not enter a password in this command.
+2. Copy the command below into a text editor on Windows before running it. Replace `itz-REPLACE_ME` and `REPLACE_WITH_EXISTING_SCALE_IP` with your actual Section 9 values. Leave `--ceph-disk /dev/vde` unchanged. Do not enter a password in this command.
 3. Paste the edited command into the Ubuntu SSH terminal and press Enter:
 
    ```bash
@@ -261,10 +261,10 @@ The plan checks the target cluster, OpenShift version, nodes, ClusterOperators a
 
 **Location: SecureCRT SSH tab**
 
-> **Warning:** The following command can erase the selected disks on all three Ceph infrastructure nodes and reboot worker nodes. Run it only against your authorized, disposable TechZone lab after confirming the target cluster and disks.
+> **Warning:** The following command can erase the selected disks on all three Ceph infrastructure nodes and reboot worker nodes. Run it only against your authorized, disposable TechZone lab after confirming the target cluster. The installer checks disk eligibility before claiming `/dev/vde` on each infrastructure node.
 
 1. Stay in the same Ubuntu installer directory used for Section 10.
-2. Copy the following command into a text editor. Enter the same cluster ID, kubeconfig, Scale host and confirmed disk used in the successful preflight. Leave both authorization flags in place only if you are authorized to erase the selected disks and allow worker reboots.
+2. Copy the following command into a text editor. Enter the same cluster ID, kubeconfig and Scale host used in the successful preflight. Leave `--ceph-disk /dev/vde` unchanged. Leave both authorization flags in place only if you are authorized to erase the selected disks and allow worker reboots.
 3. Paste the edited command into Ubuntu SSH and press Enter:
 
    ```bash
