@@ -44,8 +44,6 @@ This guide uses three different working locations. Each section identifies where
 
 The reservation provides three control-plane nodes, three infrastructure nodes, and three worker nodes. Use the specified worker flavor; smaller workers left insufficient resources in earlier trials. The 300 GB ephemeral disk is not the separate disposable Ceph disk (minimum 400 GB, nonrotational) required on each infrastructure node.
 
-**Checkpoint:** Your TechZone environment is ready and you can open its reservation details.
-
 ## Section 2 — Download the automation ZIP
 
 **Location: Windows web browser**
@@ -62,8 +60,6 @@ The reservation provides three control-plane nodes, three infrastructure nodes, 
 
 Do not extract the ZIP on Windows. Do not download the automatically generated **Source code (zip)** or **Source code (tar.gz)** files. Previous automation versions are also available on the Releases page, but the commands below use v2.4.
 
-**Checkpoint:** The v2.4 installer ZIP is in your Windows Downloads folder.
-
 ## Section 3 — Connect to your Ansible server
 
 **Location: SecureCRT on Windows**
@@ -74,15 +70,12 @@ Do not extract the ZIP on Windows. Do not download the automatically generated *
 4. In the connected SSH tab, run:
 
    ```bash
-   whoami
    echo "$HOME"
    ```
 
 5. Record the home directory displayed. For the example account `automation`, it is `/home/automation`. If your account is different, use the actual path in later SFTP commands.
 6. Right-click the connected SSH tab and select **Connect SFTP Tab** (called **Connect SFTP Session** in some versions). See [SecureCRT file transfer help](https://www.vandyke.com/support/tips/dragdropft.html) if needed.
 7. Confirm a new tab opens with an `sftp>` prompt. Leave the original SSH tab open.
-
-**Checkpoint:** You have two tabs connected to the same Ubuntu server: an SSH terminal and an SFTP terminal. The SFTP tab transfers files; the SSH tab runs Linux commands.
 
 ## Section 4 — Transfer the installer to Ubuntu
 
@@ -96,44 +89,26 @@ Run each command separately, pressing Enter after each one. The commands do not 
    lcd "C:\Users\YOUR_USERNAME\Downloads"
    ```
 
-2. Confirm the ZIP is in that local folder:
-
-   ```text
-   lls
-   ```
-
-3. Set the remote directory to your Ubuntu home directory. Replace `/home/automation` if Section 3 showed a different path.
+2. Set the remote directory to your Ubuntu home directory. Replace `/home/automation` if Section 3 showed a different path.
 
    ```text
    cd /home/automation
    ```
 
-4. Upload the ZIP:
+3. Upload the ZIP:
 
    ```text
    put IBM-Fusion-Lab01-OneCommand-v2.4.zip
    ```
 
-5. Confirm the file appears on the Ubuntu server:
-
-   ```text
-   ls
-   ```
-
-**Checkpoint:** The file `IBM-Fusion-Lab01-OneCommand-v2.4.zip` appears in the remote directory listing, and the transfer completed without errors.
+Continue when the transfer completes without errors.
 
 ## Section 5 — Extract the installer on Ubuntu
 
 **Location: SecureCRT SSH tab (Ubuntu terminal)**
 
 1. Click the original SSH tab. Do not run these commands in the SFTP tab or Windows PowerShell.
-2. Go to your Ubuntu home directory:
-
-   ```bash
-   cd "$HOME"
-   ```
-
-3. Create a new installer directory:
+2. Create a new installer directory:
 
    ```bash
    mkdir "$HOME/fusion-lab01-v2.4"
@@ -141,25 +116,17 @@ Run each command separately, pressing Enter after each one. The commands do not 
 
    If the directory already exists, stop and preserve it. Use a fresh directory name for a new installation, or follow the troubleshooting instructions for an existing workspace. If you change the directory name, use that name in all later commands.
 
-4. Extract the ZIP into the new directory:
+3. Extract the ZIP into the new directory:
 
    ```bash
    unzip "$HOME/IBM-Fusion-Lab01-OneCommand-v2.4.zip" -d "$HOME/fusion-lab01-v2.4"
    ```
 
-5. Enter the extracted installer directory:
+4. Enter the extracted installer directory:
 
    ```bash
    cd "$HOME/fusion-lab01-v2.4"
    ```
-
-6. Verify the installer script is present:
-
-   ```bash
-   ls -l install-lab01.sh
-   ```
-
-**Checkpoint:** The `install-lab01.sh` file is listed. If it is missing, stop and check that you downloaded the correct release asset.
 
 ## Section 6 — Download the OpenShift kubeconfig
 
@@ -171,8 +138,6 @@ A kubeconfig is a file that allows the Ubuntu server to authenticate to and mana
 2. Find **Download kubeconfig** and click **Download**.
 3. Save the file in your Windows Downloads folder with the exact name `lab01.conf`.
 4. In File Explorer, open Downloads and confirm that the file is present. Enable **View > Show > File name extensions** if needed to verify that the filename is not `lab01.conf.txt`.
-
-**Checkpoint:** The kubeconfig for the current reservation is saved as `lab01.conf` outside any Git repository.
 
 ## Section 7 — Transfer the kubeconfig to Ubuntu
 
@@ -208,7 +173,7 @@ A kubeconfig is a file that allows the Ubuntu server to authenticate to and mana
    chmod 600 "$HOME/.kube/lab01.conf"
    ```
 
-**Checkpoint:** The transfer completed without errors and the kubeconfig is stored at `$HOME/.kube/lab01.conf`. Never upload this file to GitHub or share it in a support message.
+Never upload the kubeconfig to GitHub or share it in a support message.
 
 ## Section 8 — Verify OpenShift connectivity
 
