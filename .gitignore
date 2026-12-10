@@ -6,6 +6,7 @@ captured/
 *.log
 *.tar.gz
 *.zip
+!/lab01/Lab01-Automation.zip
 config/local/
 **/config/local/
 
@@ -36,3 +37,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local kubeconfig files
+*.conf

@@ -1,0 +1,38 @@
+# Generated workspaces, cluster material, and logs
+work/
+logs/
+build/
+captured/
+*.log
+*.tar.gz
+*.zip
+config/local/
+**/config/local/
+
+# Secrets and authentication material (including Ansible Vault)
+.kube/
+*.kubeconfig
+*kubeconfig*
+*.key
+*.pem
+*.p12
+*.pfx
+*-secret.yml
+*-secret.yaml
+*secrets*.yml
+*secrets*.yaml
+*.vault.yml
+*.vault.yaml
+*.vault-password
+*.vault-pass
+.env
+.env.*
+
+# Python, editors, OS
+__pycache__/
+*.py[cod]
+.venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

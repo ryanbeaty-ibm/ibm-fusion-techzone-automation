@@ -13,6 +13,6 @@ This project can change host configuration, **consume selected disks**, create s
 
 ## Before a public repository release
 
-Review **the entire Git history**, not just the latest working tree; inspect historical `reference/` source for reservation-specific names and for any third-party material that cannot be redistributed. `.gitignore` cannot remove previously committed secrets. Choose an appropriate license for the original automation and verify IBM ownership/branding boundaries before opening the repository publicly.
+Review **the entire Git history**, not just the latest working tree; inspect historical `lab01/source/reference/` source for reservation-specific names and for any third-party material that cannot be redistributed. `.gitignore` cannot remove previously committed secrets. Choose an appropriate license for the original automation and verify IBM ownership/branding boundaries before opening the repository publicly.
 
 For potentially sensitive reports, use a private channel to the maintainer rather than public GitHub issues. Do not paste raw deployment logs into issues.
