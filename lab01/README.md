@@ -23,14 +23,18 @@ The template supplies three control-plane and three infrastructure nodes, for ni
 
 ## Step 2 — Download and extract the automation
 
-**[Download Lab01-Automation.zip](Lab01-Automation.zip?raw=true)** to your Windows Downloads folder. This is the v2.4 installer package, not GitHub's whole-repository source ZIP.
+Visit the **[GitHub Releases page](https://github.com/ryanbeaty-ibm/ibm-fusion-techzone-automation/releases)** to find the current and previous versions of the Lab 01 automation.
+
+**Current validated version: v2.4.** Under the Lab 01 v2.4 release, expand **Assets** and download **`IBM-Fusion-Lab01-OneCommand-v2.4.zip`** to your Windows Downloads folder.
+
+Do not download GitHub's automatically generated **Source code (zip)** or **Source code (tar.gz)** files; these are not the packaged installer.
 
 In your SecureCRT **SFTP** session to Ubuntu:
 
 ```text
 lcd C:\Users\YOUR_USERNAME\Downloads
 cd /home/automation
-put Lab01-Automation.zip
+put IBM-Fusion-Lab01-OneCommand-v2.4.zip
 ```
 
 Replace `YOUR_USERNAME` and `/home/automation` with your actual Windows and Ubuntu account paths.
@@ -39,7 +43,7 @@ In your **Ubuntu SSH** session, extract into a new directory (choose a different
 
 ```bash
 mkdir -p "$HOME/fusion-lab01-v2.4"
-unzip "$HOME/Lab01-Automation.zip" -d "$HOME/fusion-lab01-v2.4"
+unzip "$HOME/IBM-Fusion-Lab01-OneCommand-v2.4.zip" -d "$HOME/fusion-lab01-v2.4"
 cd "$HOME/fusion-lab01-v2.4"
 ls -l install-lab01.sh
 ```
@@ -192,4 +196,4 @@ Check `oc whoami --show-server`, `oc get nodes`, `oc get clusterversion`, `oc ge
 
 </details>
 
-[Source code](source/) is provided for inspection. The ZIP includes the same installer and reference files; you do not need to run individual playbooks.
+[Source code](source/) is provided for inspection. The versioned release package contains the installer and required reference files; you do not need to run individual playbooks.
