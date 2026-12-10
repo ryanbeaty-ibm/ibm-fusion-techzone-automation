@@ -2,6 +2,8 @@
 
 **Current validated automation version: v2.4**
 
+**Estimated automation runtime: Approximately 40 minutes** (excluding TechZone provisioning and Ansible server setup; actual runtime may vary.)
+
 This lab installs IBM Fusion, Fusion Data Foundation (Ceph), and an IBM Storage Scale client connected to the existing external Scale server. It also tests persistent storage on both backends.
 
 ## Before you begin
